@@ -105,7 +105,6 @@ app.post('/webhook', async (req, res) => {
             //   https://account.venmo.com/payment-link?recipients=USER&txn=pay&note=NOTE
             //       -> 200 on every user agent. Serves the "Sign in to pay Josh Carter"
             //          composer with the recipient and note pre-filled. This is the one.
-            const venmoProfileUrl = `https://venmo.com/u/${encodeURIComponent(VENMO_HANDLE)}`;
             const venmoNote = encodeURIComponent("Plex Request: " + subject);
             const venmoRecipient = encodeURIComponent(VENMO_HANDLE);
 
@@ -144,7 +143,6 @@ app.post('/webhook', async (req, res) => {
                 .replace(/\{\{SUBJECT\}\}/g, () => escapeHtml(subject))
                 .replace(/\{\{VENMO_URL\}\}/g, () => escapeHtml(venmoPayUrl))
                 .replace(/\{\{VENMO_WEB_URL\}\}/g, () => escapeHtml(venmoWebUrl))
-                .replace(/\{\{VENMO_PROFILE_URL\}\}/g, () => escapeHtml(venmoProfileUrl))
                 .replace(/\{\{YEAR\}\}/g, () => new Date().getFullYear().toString());
 
             try {

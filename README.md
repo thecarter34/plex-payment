@@ -81,7 +81,6 @@ The notification email is rendered from `templates/email.html` (JJCTech dark the
 | `{{SUBJECT}}` | The approved media title (e.g. `Runner (2026)`) |
 | `{{VENMO_URL}}` | The Venmo pay link with the request title pre-filled in the note |
 | `{{VENMO_WEB_URL}}` | Web pay composer (`https://account.venmo.com/payment-link?…`) — renders “Sign in to pay” with the recipient and note pre-filled, never redirects |
-| `{{VENMO_PROFILE_URL}}` | Plain Venmo profile link (`https://venmo.com/u/<handle>`) — fallback that never depends on the pay endpoint |
 | `{{YEAR}}` | Current year (`new Date().getFullYear()`) — never hardcoded |
 
 The resulting email subject is `Request Approved: <title>`. If the template file is missing or any placeholder is misspelled, the regex escape in `server.js` (`/\{\{SUBJECT\}\}/g` etc.) silently leaves the literal `{{...}}` token in the email — verify the template ships inside the Docker image (the `Dockerfile` must `COPY . .`, not just `COPY server.js package.json`).
@@ -99,8 +98,8 @@ The resulting email subject is `Request Approved: <title>`. If the template file
 The email uses **two buttons**: the gradient CTA is `{{VENMO_URL}}` →
 `https://venmo.com/u/<handle>` (opens the app at the profile), and a secondary
 outline button ("Pay on the web") is `{{VENMO_WEB_URL}}` → the `payment-link`
-composer with the recipient and note pre-filled. Both URLs are also printed as
-copyable text, plus the profile link.
+composer with the recipient and note pre-filled. Those two buttons are the only
+links in the email — no copy-paste fallback block.
 
 The CTA is deliberately the **profile**, not a pre-filled pay sheet: the app
 ignores pay params on the `/payment/` route, and a profile link is Venmo's own
@@ -159,7 +158,7 @@ google-chrome --headless --screenshot=/tmp/email-preview.png \
 ```
 
 Audit checklist before any template change:
-- [ ] All five placeholders preserved (`{{SUBJECT}}`, `{{VENMO_URL}}`, `{{VENMO_WEB_URL}}`, `{{VENMO_PROFILE_URL}}`, `{{YEAR}}`)
+- [ ] All four placeholders preserved (`{{SUBJECT}}`, `{{VENMO_URL}}`, `{{VENMO_WEB_URL}}`, `{{YEAR}}`)
 - [ ] All text colors clear WCAG AA (≥4.5:1 for body, ≥3:1 for large/bold) against the dark card
 - [ ] Hero + CTA gradient identity preserved (`#00d4ff` → `#0066ff` → `#8b5cf6`)
 - [ ] No `display: flex`, no CSS Grid — table-based layout only for Outlook compat
