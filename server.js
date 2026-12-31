@@ -109,14 +109,18 @@ app.post('/webhook', async (req, res) => {
             const venmoNote = encodeURIComponent("Plex Request: " + subject);
             const venmoRecipient = encodeURIComponent(VENMO_HANDLE);
 
-            // Primary: opens the Venmo APP.
-            //   venmo.com/payment/  is a claimed path in Venmo's apple-app-site-association
-            //   (iOS universal link) AND venmo.com is handle_all_urls for com.venmo
-            //   (Android app link), so tapping this opens the app on both. The trailing
-            //   slash matters - the claimed path is "/payment/", so "/payment" does NOT match.
-            //   On desktop it falls through to the web pay route
-            //   (account.venmo.com/payment?recipients=...&txn=pay&note=...).
-            const venmoPayUrl = `https://venmo.com/payment/?recipients=${venmoRecipient}&txn=pay&note=${venmoNote}`;
+            // Primary: opens the Venmo APP at Josh's profile.
+            //
+            // venmo.com/u/<USERNAME> is Venmo's own "share my profile" link. It is a claimed
+            // path in apple-app-site-association ("/u/*") and venmo.com is handle_all_urls
+            // for com.venmo on Android, so the OS hands off to the app - which then shows
+            // the profile with a Pay button. This is the documented way to deep-link to a
+            // Venmo profile.
+            //
+            // Do NOT use venmo.com/payment/ here even though "/payment/" is also a claimed
+            // path: the app opens, but it ignores the pay params and lands on the generic
+            // Venmo home screen (verified on device 2026-12-30).
+            const venmoPayUrl = `https://venmo.com/u/${venmoRecipient}`;
 
             // Secondary: the web pay composer. Serves "Sign in to pay <name>" with the
             // recipient and note pre-filled and never redirects, so it works in any
