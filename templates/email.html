@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
-  <meta name="supported-color-schemes" content="dark light">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
   <title>Now Available on Plex</title>
   <!--[if mso]>
   <noscript>
@@ -16,10 +16,20 @@
       </o:OfficeDocumentSettings>
     </xml>
   </noscript>
+  <style>
+    body, table, td, div, p, a, span, h1 { font-family: Arial, Helvetica, sans-serif !important; }
+    .email-bg { background-color: #05060a !important; }
+    .card-bg { background-color: #0d0d1b !important; }
+    .text-primary { color: #f5f5f7 !important; }
+    .text-secondary { color: rgba(255, 255, 255, 0.72) !important; }
+    .text-muted { color: rgba(255, 255, 255, 0.55) !important; }
+    .hairline { border-color: #1c1c2e !important; }
+  </style>
   <![endif]-->
   <style>
     /* Reset */
     body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table { border-collapse: separate; border-spacing: 0; }
     table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
     img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
     body { margin: 0; padding: 0; width: 100% !important; height: 100% !important; }
@@ -27,202 +37,152 @@
 
     /* JJCTech dark theme tokens */
     @media (prefers-color-scheme: dark) {
-      .email-bg { background-color: #050508 !important; }
-      .card-bg { background-color: #0a0a14 !important; }
+      .email-bg { background-color: #05060a !important; }
+      .card-bg { background-color: #0d0d1b !important; }
       .text-primary { color: #f5f5f7 !important; }
-      .text-secondary { color: rgba(255, 255, 255, 0.78) !important; }
-      .divider { border-color: #1a1a2e !important; }
-      .card-footer-bg { background-color: #07070d !important; }
+      .text-secondary { color: rgba(255, 255, 255, 0.72) !important; }
+      .text-muted { color: rgba(255, 255, 255, 0.55) !important; }
+      .hairline { border-color: #1c1c2e !important; }
     }
 
     @media only screen and (max-width: 620px) {
       .container { width: 100% !important; max-width: 100% !important; }
-      .px-mobile { padding-left: 24px !important; padding-right: 24px !important; }
-      .py-mobile { padding-top: 32px !important; padding-bottom: 32px !important; }
-      .title-mobile { font-size: 26px !important; line-height: 32px !important; }
-      .cta-button { padding: 16px 32px !important; font-size: 16px !important; }
+      .pad-x { padding-left: 24px !important; padding-right: 24px !important; }
+      .pad-y { padding-top: 28px !important; padding-bottom: 28px !important; }
+      .title-mobile { font-size: 25px !important; line-height: 32px !important; }
+      .cta-primary { padding: 16px 30px !important; font-size: 14px !important; }
+      .cta-secondary { padding: 16px 26px !important; font-size: 13px !important; }
+      .wordmark { width: 160px !important; height: auto !important; }
+      .poster { width: 130px !important; height: auto !important; }
     }
   </style>
 </head>
-<body class="email-bg" style="background-color: #050508; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
+<body id="body" class="email-bg" style="margin: 0; padding: 0; width: 100%; background-color: #05060a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased;">
 
-  <!-- Preheader (hidden) -->
-  <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #050508;">
-    {{SUBJECT}} is ready to stream on the JJC Plex server. Tap to chip in for the server.
+  <!-- Preheader (hidden inbox preview line) -->
+  <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #05060a; opacity: 0;">
+    {{SUBJECT}} is ready to stream on the JJC Plex server.
   </div>
 
   <!-- Wrapper -->
-  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" class="email-bg" style="background-color: #050508;">
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" class="email-bg" style="background-color: #05060a;">
     <tr>
       <td align="center" style="padding: 40px 16px;">
 
         <!-- Container -->
         <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="600" class="container" style="width: 600px; max-width: 600px; margin: 0 auto;">
 
-          <!-- Brand header: JJCTech mark + Plex Server subtitle -->
-          <tr>
-            <td align="center" style="padding-bottom: 24px;">
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                <tr>
-                  <td style="vertical-align: middle; padding-right: 14px;">
-                    <!-- JJCTech mark: cyan→blue→purple gradient wordmark with circuit nodes -->
-                    <svg width="68" height="32" viewBox="0 0 68 32" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="JJC Tech">
-                      <defs>
-                        <linearGradient id="jjcGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                          <stop offset="0%" stop-color="#00d4ff"/>
-                          <stop offset="50%" stop-color="#0066ff"/>
-                          <stop offset="100%" stop-color="#8b5cf6"/>
-                        </linearGradient>
-                        <filter id="jjcGlow" x="-20%" y="-20%" width="140%" height="140%">
-                          <feGaussianBlur stdDeviation="0.8" result="b"/>
-                          <feMerge>
-                            <feMergeNode in="b"/>
-                            <feMergeNode in="SourceGraphic"/>
-                          </feMerge>
-                        </filter>
-                      </defs>
-                      <text x="0" y="24" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-weight="900" font-size="22" letter-spacing="-1" fill="url(#jjcGradient)" filter="url(#jjcGlow)">JJC</text>
-                      <!-- circuit motif trailing the C -->
-                      <circle cx="52" cy="14" r="1.4" fill="#a020f0"/>
-                      <line x1="53" y1="14" x2="62" y2="9"  stroke="#a020f0" stroke-width="0.9"/>
-                      <line x1="53" y1="14" x2="62" y2="14" stroke="#a020f0" stroke-width="0.9"/>
-                      <line x1="53" y1="14" x2="62" y2="19" stroke="#a020f0" stroke-width="0.9"/>
-                      <circle cx="63" cy="9"  r="1" fill="#a020f0"/>
-                      <circle cx="63" cy="14" r="1" fill="#a020f0"/>
-                      <circle cx="63" cy="19" r="1" fill="#a020f0"/>
-                    </svg>
-                  </td>
-                  <td style="vertical-align: middle; border-left: 1px solid #1a1a2e; padding-left: 14px;">
-                    <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.45); text-transform: uppercase;">Plex Server</div>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
           <!-- Card -->
           <tr>
-            <td>
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" class="card-bg" style="background-color: #0a0a14; border-radius: 16px; overflow: hidden; border: 1px solid #1a1a2e; box-shadow: 0 20px 50px rgba(0, 212, 255, 0.08), 0 20px 50px rgba(139, 92, 246, 0.06);">
+            <td class="card-bg" style="background-color: #0d0d1b; border: 1px solid #1c1c2e; border-radius: 16px;">
 
-                <!-- Hero band: JJCTech cyan→blue→purple gradient -->
+              <!-- Masthead: JJCTech wordmark (transparent PNG, sits straight on the card) -->
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
                 <tr>
-                  <td style="background: linear-gradient(135deg, #00d4ff 0%, #0066ff 50%, #8b5cf6 100%); padding: 24px 32px;">
-                    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; color: #050508; text-transform: uppercase;">Now Available</span>
+                  <td class="pad-x pad-y" align="center" style="padding: 38px 40px 30px;">
+                    <img class="wordmark" src="https://jjctech-social-cdn.littlecarter21.workers.dev/email-jjc-wordmark-04d36ae1ba.png" width="200" alt="JJC Tech" style="display: block; width: 200px; max-width: 200px; height: auto; margin: 0 auto; border: 0;">
+                    <div style="padding-top: 12px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.18em; color: #00d4ff;">
+                      Eau Claire, WI
+                    </div>
+                  </td>
+                </tr>
+                <!-- Brand rule: cyan to blue, solid fallback where gradients are unsupported -->
+                <tr>
+                  <td style="padding: 0; font-size: 0; line-height: 0; background-color: #2f8bff; background-image: linear-gradient(90deg, #00d4ff 0%, #2f8bff 100%);">&nbsp;</td>
+                </tr>
+              </table>
+
+              <!-- Content -->
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+
+                <!-- Poster -->
+                <tr>
+                  <td align="center" class="pad-x" style="padding: 32px 40px 0;">
+                    {{POSTER_BLOCK}}
                   </td>
                 </tr>
 
-                <!-- Main content -->
+                <!-- Title -->
                 <tr>
-                  <td class="px-mobile py-mobile" style="padding: 40px 40px 32px 40px;">
-
-                    <!-- Title -->
-                    <h1 class="text-primary title-mobile" style="margin: 0 0 16px 0; font-size: 32px; line-height: 38px; font-weight: 700; color: #f5f5f7; letter-spacing: -0.02em;">
-                      {{SUBJECT}}
-                    </h1>
-
-                    <p class="text-secondary" style="margin: 0 0 32px 0; font-size: 16px; line-height: 24px; color: rgba(255, 255, 255, 0.78);">
-                      {{SUBJECT}} is now available and ready to stream. Happy watching.
+                  <td align="center" class="pad-x" style="padding: 20px 40px 0;">
+                    <h1 class="title-mobile text-primary" style="font-size: 30px; line-height: 38px; font-weight: 600; letter-spacing: -0.015em; color: #f5f5f7;">{{SUBJECT}}</h1>
+                    <p class="text-secondary" style="padding-top: 12px; font-size: 16px; line-height: 24px; color: #bbbbbf; color: rgba(255, 255, 255, 0.72);">
+                      Ready to stream on the JJC Plex server.
                     </p>
-
-                    <!-- Info rows -->
-                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin-bottom: 32px;">
-                      <tr>
-                        <td style="padding: 14px 0; border-top: 1px solid #1a1a2e;" class="divider">
-                          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
-                            <tr>
-                              <td class="text-secondary" style="font-size: 14px; color: rgba(255, 255, 255, 0.78);">Status</td>
-                              <td align="right">
-                                <!-- Plex amber accent: secondary status indicator -->
-                                <span style="display: inline-block; padding: 4px 10px; background-color: rgba(74, 222, 128, 0.12); color: #4ade80; font-size: 12px; font-weight: 600; border-radius: 999px; letter-spacing: 0.02em; border: 1px solid rgba(74, 222, 128, 0.25);">Available</span>
-                              </td>
-                            </tr>
-                          </table>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td style="padding: 14px 0; border-top: 1px solid #1a1a2e; border-bottom: 1px solid #1a1a2e;" class="divider">
-                          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
-                            <tr>
-                              <td class="text-secondary" style="font-size: 14px; color: rgba(255, 255, 255, 0.78);">Streaming</td>
-                              <td align="right" class="text-primary" style="font-size: 14px; color: #f5f5f7; font-weight: 500;">Open Plex to watch</td>
-                            </tr>
-                          </table>
-                        </td>
-                      </tr>
-                    </table>
-
-                    <!-- Donation section divider with cyan→purple gradient lines -->
-                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
-                      <tr>
-                        <td style="padding: 40px 0 8px 0; text-align: center;">
-                          <span style="display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.45);">
-                            <span style="display: inline-block; width: 28px; height: 1px; background: linear-gradient(90deg, transparent, #00d4ff); vertical-align: middle; margin-right: 12px;"></span>
-                            Help keep the server running
-                            <span style="display: inline-block; width: 28px; height: 1px; background: linear-gradient(90deg, #8b5cf6, transparent); vertical-align: middle; margin-left: 12px;"></span>
-                          </span>
-                        </td>
-                      </tr>
-                    </table>
-
-                    <!-- Venmo CTA: cyan→purple gradient (JJCTech identity) -->
-                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
-                      <tr>
-                        <td align="center" style="padding: 16px 0 8px 0;">
-                          <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                            <tr>
-                              <td align="center" style="border-radius: 12px; background: linear-gradient(135deg, #00d4ff 0%, #0066ff 50%, #8b5cf6 100%); box-shadow: 0 8px 24px rgba(0, 102, 255, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);">
-                                <a href="{{VENMO_URL}}" target="_blank" class="cta-button" style="display: inline-block; padding: 18px 48px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 17px; font-weight: 600; color: #ffffff; text-decoration: none; border-radius: 12px; letter-spacing: -0.01em;">
-                                  Pay with Venmo
-                                </a>
-                              </td>
-                            </tr>
-                          </table>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td align="center" style="padding: 12px 0 8px 0;">
-                          <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                            <tr>
-                              <td align="center" style="border-radius: 12px; border: 1px solid rgba(0, 212, 255, 0.45);">
-                                <a href="{{VENMO_WEB_URL}}" target="_blank" class="cta-button-secondary" style="display: inline-block; padding: 12px 32px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; font-weight: 600; color: #00d4ff; text-decoration: none; border-radius: 12px; letter-spacing: -0.01em;">
-                                  Pay on the web
-                                </a>
-                              </td>
-                            </tr>
-                          </table>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td align="center" style="padding: 16px 0 0 0;">
-                          <span class="text-secondary" style="font-size: 13px; color: rgba(255, 255, 255, 0.7);">Amount is optional — every bit helps cover storage &amp; bandwidth</span>
-                        </td>
-                      </tr>
-                    </table>
-
                   </td>
                 </tr>
 
-                <!-- Footer inside card -->
+                <!-- Hairline -->
                 <tr>
-                  <td style="padding: 28px 40px; background-color: #07070d; border-top: 1px solid #1a1a2e;" class="card-footer-bg px-mobile">
-                    <p style="margin: 0; font-size: 12px; line-height: 18px; color: rgba(255, 255, 255, 0.6); text-align: center;">
-                      You're receiving this because you have an account on the Plex server.<br>
+                  <td class="pad-x" style="padding: 28px 40px 0;">
+                    <div class="hairline" style="height: 1px; line-height: 1px; font-size: 0; border-top: 1px solid #1c1c2e;">&nbsp;</div>
+                  </td>
+                </tr>
+
+                <!-- Tip ask: framed as optional BEFORE the buttons so the CTAs read as a tip -->
+                <tr>
+                  <td align="center" class="pad-x" style="padding: 22px 40px 0;">
+                    <p class="text-primary" style="font-size: 17px; line-height: 26px; font-weight: 600; color: #f5f5f7;">
+                      Enjoying it? A small tip goes a long way.
+                    </p>
+                    <p class="text-secondary" style="padding-top: 8px; font-size: 15px; line-height: 22px; color: #bbbbbf; color: rgba(255, 255, 255, 0.72);">
+                      Optional &mdash; every bit covers storage and bandwidth.
+                    </p>
+                  </td>
+                </tr>
+
+                <!-- Primary CTA.
+                     The gradient lives on the wrapper <td> with a bgcolor fallback: Outlook's
+                     Word engine ignores both background-image on an <a> and rgba(), so the
+                     button still renders solid cobalt with 5.6:1 label contrast there. -->
+                <tr>
+                  <td align="center" class="pad-x" style="padding: 22px 40px 0;">
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td align="center" bgcolor="#2f8bff" style="border-radius: 10px; background-color: #2f8bff; background-image: linear-gradient(90deg, #00d4ff 0%, #2f8bff 100%);">
+                          <a href="{{VENMO_URL}}" target="_blank" class="cta-primary" style="display: inline-block; padding: 17px 44px; border-radius: 10px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 15px; line-height: 20px; font-weight: 700; letter-spacing: 0.08em; color: #04121f; text-decoration: none;">
+                            PAY WITH VENMO
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Secondary CTA: same height as the primary, outline treatment -->
+                <tr>
+                  <td align="center" class="pad-x" style="padding: 14px 40px 0;">
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td align="center" bgcolor="#151520" style="border-radius: 10px; border: 1px solid #5f5f68; background-color: #151520;">
+                          <a href="{{VENMO_WEB_URL}}" target="_blank" class="cta-secondary" style="display: inline-block; padding: 17px 34px; border-radius: 10px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.08em; color: #f5f5f7; text-decoration: none;">
+                            PAY ON THE WEB
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                  <td class="pad-x" style="padding: 32px 40px 34px;">
+                    <div class="hairline" style="height: 1px; line-height: 1px; font-size: 0; border-top: 1px solid #1c1c2e;">&nbsp;</div>
+                    <p class="text-muted" style="padding-top: 22px; font-size: 13px; line-height: 21px; text-align: center; color: #929298; color: rgba(255, 255, 255, 0.55);">
+                      JJCTech &middot; Eau Claire, Wisconsin<br>
+                      <a href="tel:+17158286179" style="color: #00d4ff; text-decoration: none;">(715) 828-6179</a>
+                      &nbsp;&middot;&nbsp;
+                      <a href="https://jjctech.net" target="_blank" style="color: #00d4ff; text-decoration: none;">jjctech.net</a>
+                    </p>
+                    <p class="text-muted" style="padding-top: 10px; font-size: 13px; line-height: 21px; text-align: center; color: #929298; color: rgba(255, 255, 255, 0.55);">
+                      You're receiving this because you have a Plex account.<br>
                       Replies to this email are not monitored.
                     </p>
+                    {{TMDB_ATTRIBUTION}}
                   </td>
                 </tr>
 
               </table>
-            </td>
-          </tr>
-
-          <!-- Outside footer -->
-          <tr>
-            <td align="center" style="padding: 24px 16px;">
-              <p style="margin: 0; font-size: 12px; color: rgba(255, 255, 255, 0.5);">
-                Sent by <span style="background: linear-gradient(135deg, #00d4ff, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; color: #8b5cf6; font-weight: 600;">JJC Tech</span> · plex-payment · {{YEAR}}
-              </p>
             </td>
           </tr>
 

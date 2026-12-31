@@ -135,15 +135,58 @@ app.post('/webhook', async (req, res) => {
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;');
 
+            // Poster: the real artwork for this title, when the payload carries one.
+            // The whole block is omitted when there is no image so the email never shows a
+            // broken-image placeholder. TMDB's terms require the attribution notice when
+            // their artwork is displayed, so it travels with the poster — but it sits in
+            // the footer, where it cannot break up the poster-to-title relationship.
+            const posterSrc = (typeof payload.image === 'string' && /^https?:\/\//i.test(payload.image))
+                ? payload.image
+                : '';
+            const posterBlock = posterSrc
+                ? '<a href="' + escapeHtml(posterSrc) + '" target="_blank">'
+                  + '<img class="poster" src="' + escapeHtml(posterSrc) + '" width="150" alt="'
+                  + escapeHtml('Poster for ' + subject) + '" style="display: block; width: 150px; '
+                  + 'max-width: 150px; height: auto; margin: 0 auto; border: 0; border-radius: 8px;"></a>'
+                : '';
+            const tmdbAttribution = posterSrc
+                ? '<p class="text-muted" style="padding-top: 12px; font-size: 12px; line-height: 18px; '
+                  + 'text-align: center; color: rgba(255,255,255,0.55);">This product uses the TMDB API '
+                  + 'but is not endorsed or certified by <a href="https://www.themoviedb.org/" '
+                  + 'target="_blank" style="color: rgba(255,255,255,0.55); text-decoration: none;">TMDB</a>.</p>'
+                : '';
+
             // Render the email template with the actual values.
             // Replacer FUNCTIONS, not strings: String.replace() treats '$&', "$'", '$$' in the
             // replacement as substitution patterns, so a title containing '$' would corrupt
             // the rendered email.
             const emailContent = EMAIL_TEMPLATE
+                .replace(/\{\{POSTER_BLOCK\}\}/g, () => posterBlock)
+                .replace(/\{\{TMDB_ATTRIBUTION\}\}/g, () => tmdbAttribution)
                 .replace(/\{\{SUBJECT\}\}/g, () => escapeHtml(subject))
                 .replace(/\{\{VENMO_URL\}\}/g, () => escapeHtml(venmoPayUrl))
                 .replace(/\{\{VENMO_WEB_URL\}\}/g, () => escapeHtml(venmoWebUrl))
                 .replace(/\{\{YEAR\}\}/g, () => new Date().getFullYear().toString());
+
+            // Plain-text alternative for clients that do not render HTML. Without it a
+            // text-only client gets nothing but the raw markup.
+            const textContent = [
+                `Now Available: ${subject}`,
+                '',
+                'Ready to stream on the JJC Plex server.',
+                '',
+                'Enjoying it? A small tip goes a long way.',
+                'Optional - every bit covers storage and bandwidth.',
+                '',
+                `PAY WITH VENMO: ${venmoPayUrl}`,
+                `PAY ON THE WEB: ${venmoWebUrl}`,
+                '',
+                'JJCTech - Eau Claire, Wisconsin',
+                '(715) 828-6179 - jjctech.net',
+                '',
+                "You're receiving this because you have a Plex account.",
+                'Replies to this email are not monitored.',
+            ].join('\n');
 
             try {
                 await transporter.sendMail({
@@ -151,6 +194,7 @@ app.post('/webhook', async (req, res) => {
                     to: userEmail,
                     subject: `Now Available: ${subject}`,
                     html: emailContent,
+                    text: textContent,
                 });
                 console.log(`Email sent to ${userEmail}`);
             } catch (error) {
