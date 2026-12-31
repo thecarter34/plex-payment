@@ -74,15 +74,56 @@ Use the `install.template.yaml` file provided in this repo.
 
 ## Email Template
 
-The notification email is rendered from `templates/email.html` (JJCTech dark theme) and uses three template placeholders that are substituted by `server.js` at request time:
+The notification email is rendered from `templates/email.html` (JJCTech dark theme) and uses the template placeholders that are substituted by `server.js` at request time:
 
 | Placeholder | Replaced with |
 |-------------|---------------|
 | `{{SUBJECT}}` | The approved media title (e.g. `Runner (2026)`) |
-| `{{VENMO_URL}}` | The Venmo deep-link with the request title pre-filled in the note |
+| `{{VENMO_URL}}` | The Venmo pay link with the request title pre-filled in the note |
+| `{{VENMO_PROFILE_URL}}` | Plain Venmo profile link (`https://venmo.com/u/<handle>`) — fallback that never depends on the pay endpoint |
 | `{{YEAR}}` | Current year (`new Date().getFullYear()`) — never hardcoded |
 
 The resulting email subject is `Request Approved: <title>`. If the template file is missing or any placeholder is misspelled, the regex escape in `server.js` (`/\{\{SUBJECT\}\}/g` etc.) silently leaves the literal `{{...}}` token in the email — verify the template ships inside the Docker image (the `Dockerfile` must `COPY . .`, not just `COPY server.js package.json`).
+
+### Venmo links — the username belongs in the PATH
+
+**Working (HTTP 200, redirects to `account.venmo.com/payment-link`, hands off to the app on mobile):**
+
+```
+https://venmo.com/<USERNAME>?txn=pay&note=<urlencoded note>
+```
+
+**Broken — still answers, but with HTTP 202 and a zero-byte body (empty JS shell, no pay page):**
+
+```
+https://venmo.com/?txn=pay&recipients=<USERNAME>&note=<urlencoded note>
+```
+
+That bare-domain form is what shipped from 2026-07 until 2026-12-30, when the
+"Pay with Venmo" button in the email silently did nothing. The `recipients` query
+parameter on the bare domain no longer renders the pay composer. Venmo's own server
+still translates the path form (`venmo.com/<USERNAME>?txn=pay`) into the live
+`account.venmo.com/payment-link?…` endpoint, so keep the username in the path and let
+Venmo own the translation. Check it before shipping:
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' -L \
+  "https://venmo.com/<USERNAME>?txn=pay&note=test"
+# must be 200 — 202 with a 0-byte body is the dead form
+```
+
+Do not hardcode `venmo://paycharge?…` in the email: `venmo://` is not a mail-safe
+scheme, Gmail and several other clients strip or refuse it. The `https` pay link
+already hands off to the app scheme on mobile.
+
+### Escaping
+
+`server.js` HTML-escapes every substituted value before it reaches the template —
+a raw `&` between query params is invalid HTML and email sanitizers (Gmail
+especially) can mangle the link, and a title containing `<` or `"` would break the
+markup. It also uses **replacer functions** rather than plain strings: `String.replace()`
+treats `$&`, `$'` and `$$` in the replacement as substitution patterns, so a title
+containing `$` would otherwise corrupt the rendered email.
 
 ### Editing the template
 
@@ -96,7 +137,7 @@ google-chrome --headless --screenshot=/tmp/email-preview.png \
 ```
 
 Audit checklist before any template change:
-- [ ] All three placeholders preserved (`{{SUBJECT}}`, `{{VENMO_URL}}`, `{{YEAR}}`)
+- [ ] All four placeholders preserved (`{{SUBJECT}}`, `{{VENMO_URL}}`, `{{VENMO_PROFILE_URL}}`, `{{YEAR}}`)
 - [ ] All text colors clear WCAG AA (≥4.5:1 for body, ≥3:1 for large/bold) against the dark card
 - [ ] Hero + CTA gradient identity preserved (`#00d4ff` → `#0066ff` → `#8b5cf6`)
 - [ ] No `display: flex`, no CSS Grid — table-based layout only for Outlook compat
@@ -200,5 +241,26 @@ anywhere** — Seerr logs a cheerful "Sending notification(s) for MEDIA_AUTO_APP
 whether or not an agent actually delivered it. Always verify delivery by reading the
 **receiver's** log, not the sender's.
 
+### Incident — 2026-12-30: dead "Pay with Venmo" button
 
+**Symptom:** the email arrived, the Venmo button did nothing. The app, the SMTP
+credentials, the template, and the Venmo account were all fine.
 
+**Root cause:** `server.js` built the link as
+`https://venmo.com/?txn=pay&recipients=<handle>&note=…`. That form still answers,
+but with **HTTP 202 and a zero-byte body** — an empty JS shell that never renders the
+pay composer, so the button looks inert. Venmo now expects the username in the
+**path**: `https://venmo.com/<handle>?txn=pay&note=…`, which its own server translates
+into `https://account.venmo.com/payment-link?…` (HTTP 200) and which hands off to the
+`venmo://` app scheme on mobile.
+
+**Fix:** path-form URL, plus HTML-escaping of every substituted value, plus
+replacer functions instead of string replacements (a title containing `$` would
+otherwise be mangled by `String.replace`'s `$`-pattern rules). Added
+`{{VENMO_PROFILE_URL}}` as a fallback link that does not depend on the pay endpoint
+at all.
+
+**Verified:** rendered href is `https://venmo.com/jjcarter34?txn=pay&amp;note=…`
+(HTML-escaped), the live URL returns **200** and lands on
+`account.venmo.com/payment-link?note=…&recipients=jjcarter34&txn=pay`; titles
+containing `&`, `<`, `>`, `"` and `$` all render without breaking the markup.

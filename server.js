@@ -81,18 +81,36 @@ app.post('/webhook', async (req, res) => {
             console.log(`Processing request for: ${subject} from ${userEmail}`);
 
             // Generate Venmo Link
-            // Web: https://venmo.com/u/USERNAME
-            // Deep Link scheme: venmo://paycharge?txn=pay&recipients=USERNAME&amount=AMOUNT&note=NOTE
-            // We'll leave amount blank for them to fill, or set a default if provided in env?
-            // Let's stick to a generic web link for compatibility, or give both.
+            //
+            // Venmo retired the bare-domain form `https://venmo.com/?txn=pay&recipients=USER`.
+            // It still answers, but with HTTP 202 and a zero-byte body — an empty JS shell
+            // that never renders the pay composer, so the button looks dead (2026-12-30).
+            //
+            // The username belongs in the PATH. Venmo's own server translates
+            // `https://venmo.com/USER?txn=pay&note=...` into the live payment endpoint
+            // `https://account.venmo.com/payment-link?...` (HTTP 200), and that page is what
+            // hands off to the venmo:// app scheme on mobile.
+            const venmoProfileUrl = `https://venmo.com/u/${encodeURIComponent(VENMO_HANDLE)}`;
+            const venmoPayUrl = `https://venmo.com/${encodeURIComponent(VENMO_HANDLE)}?txn=pay&note=${encodeURIComponent("Plex Request: " + subject)}`;
 
-            const venmoPayUrl = `https://venmo.com/?txn=pay&recipients=${VENMO_HANDLE}&note=${encodeURIComponent("Plex Request: " + subject)}`;
+            // HTML-escape before anything goes into an href or into the body. A raw '&'
+            // between query params is invalid HTML and email sanitizers (Gmail especially)
+            // can mangle the link; a title with '<' or '"' can break the markup.
+            const escapeHtml = (s) => String(s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
 
-            // Render the email template with the actual values
+            // Render the email template with the actual values.
+            // Replacer FUNCTIONS, not strings: String.replace() treats '$&', "$'", '$$' in the
+            // replacement as substitution patterns, so a title containing '$' would corrupt
+            // the rendered email.
             const emailContent = EMAIL_TEMPLATE
-                .replace(/\{\{SUBJECT\}\}/g, subject)
-                .replace(/\{\{VENMO_URL\}\}/g, venmoPayUrl)
-                .replace(/\{\{YEAR\}\}/g, new Date().getFullYear().toString());
+                .replace(/\{\{SUBJECT\}\}/g, () => escapeHtml(subject))
+                .replace(/\{\{VENMO_URL\}\}/g, () => escapeHtml(venmoPayUrl))
+                .replace(/\{\{VENMO_PROFILE_URL\}\}/g, () => escapeHtml(venmoProfileUrl))
+                .replace(/\{\{YEAR\}\}/g, () => new Date().getFullYear().toString());
 
             try {
                 await transporter.sendMail({
