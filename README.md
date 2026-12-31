@@ -158,7 +158,7 @@ google-chrome --headless --screenshot=/tmp/email-preview.png \
 ```
 
 Audit checklist before any template change:
-- [ ] All four placeholders preserved (`{{SUBJECT}}`, `{{VENMO_URL}}`, `{{VENMO_WEB_URL}}`, `{{YEAR}}`)
+- [ ] All seven placeholders preserved (`{{SUBJECT}}`, `{{VENMO_URL}}`, `{{VENMO_WEB_URL}}`, `{{POSTER_BLOCK}}`, `{{TMDB_ATTRIBUTION}}`, `{{CONTACT_BLOCK}}`, `{{YEAR}}`)
 - [ ] All text colors clear WCAG AA (≥4.5:1 for body, ≥3:1 for large/bold) against the dark card
 - [ ] Hero + CTA gradient identity preserved (`#00d4ff` → `#0066ff` → `#8b5cf6`)
 - [ ] No `display: flex`, no CSS Grid — table-based layout only for Outlook compat

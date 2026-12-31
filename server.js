@@ -160,9 +160,22 @@ app.post('/webhook', async (req, res) => {
             // Replacer FUNCTIONS, not strings: String.replace() treats '$&', "$'", '$$' in the
             // replacement as substitution patterns, so a title containing '$' would corrupt
             // the rendered email.
+            // Contact line for the footer. Built from SMTP_USER so the address shown to
+            // the recipient can never drift from the account the mail actually comes from.
+            // No opt-out mechanism: the tip ask is a one-off on a private server.
+            const contactEmail = (SMTP_USER || '').trim();
+            const contactBlock = contactEmail
+                ? '<a href="tel:+17158286179" style="color: #00d4ff; text-decoration: none;">(715) 828-6179</a>'
+                  + ' &middot; <a href="https://jjctech.net" target="_blank" style="color: #00d4ff; text-decoration: none;">jjctech.net</a>'
+                  + ' &middot; <a href="mailto:' + escapeHtml(contactEmail) + '" style="color: #00d4ff; text-decoration: none;">'
+                  + escapeHtml(contactEmail) + '</a>'
+                : '<a href="tel:+17158286179" style="color: #00d4ff; text-decoration: none;">(715) 828-6179</a>'
+                  + ' &middot; <a href="https://jjctech.net" target="_blank" style="color: #00d4ff; text-decoration: none;">jjctech.net</a>';
+
             const emailContent = EMAIL_TEMPLATE
                 .replace(/\{\{POSTER_BLOCK\}\}/g, () => posterBlock)
                 .replace(/\{\{TMDB_ATTRIBUTION\}\}/g, () => tmdbAttribution)
+                .replace(/\{\{CONTACT_BLOCK\}\}/g, () => contactBlock)
                 .replace(/\{\{SUBJECT\}\}/g, () => escapeHtml(subject))
                 .replace(/\{\{VENMO_URL\}\}/g, () => escapeHtml(venmoPayUrl))
                 .replace(/\{\{VENMO_WEB_URL\}\}/g, () => escapeHtml(venmoWebUrl))
@@ -182,7 +195,8 @@ app.post('/webhook', async (req, res) => {
                 `PAY ON THE WEB: ${venmoWebUrl}`,
                 '',
                 'JJCTech - Eau Claire, Wisconsin',
-                '(715) 828-6179 - jjctech.net',
+                '(715) 828-6179 - jjctech.net'
+                + (SMTP_USER ? ` - ${SMTP_USER}` : ''),
                 '',
                 "You're receiving this because you have a Plex account.",
                 'Replies to this email are not monitored.',
