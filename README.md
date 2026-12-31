@@ -81,9 +81,12 @@ The notification email is rendered from `templates/email.html` (JJCTech dark the
 | `{{SUBJECT}}` | The approved media title (e.g. `Runner (2026)`) |
 | `{{VENMO_URL}}` | The Venmo pay link with the request title pre-filled in the note |
 | `{{VENMO_WEB_URL}}` | Web pay composer (`https://account.venmo.com/payment-link?…`) — renders “Sign in to pay” with the recipient and note pre-filled, never redirects |
+| `{{POSTER_BLOCK}}` | Poster image + link for this title, or empty when the payload carries no artwork |
+| `{{TMDB_ATTRIBUTION}}` | TMDB attribution notice — present only when a poster is shown |
+| `{{CONTACT_BLOCK}}` | Footer contact line: phone, jjctech.net and the sending account's address, built from `SMTP_USER` so it can never drift |
 | `{{YEAR}}` | Current year (`new Date().getFullYear()`) — never hardcoded |
 
-The resulting email subject is `Request Approved: <title>`. If the template file is missing or any placeholder is misspelled, the regex escape in `server.js` (`/\{\{SUBJECT\}\}/g` etc.) silently leaves the literal `{{...}}` token in the email — verify the template ships inside the Docker image (the `Dockerfile` must `COPY . .`, not just `COPY server.js package.json`).
+The resulting email subject is `Now Available: <title>` — the email fires on `MEDIA_AVAILABLE`, not on approval. If the template file is missing or any placeholder is misspelled, the regex escape in `server.js` (`/\{\{SUBJECT\}\}/g` etc.) silently leaves the literal `{{...}}` token in the email — verify the template ships inside the Docker image (the `Dockerfile` must `COPY . .`, not just `COPY server.js package.json`).
 
 ### Venmo links — only one of the three forms works from an email
 
