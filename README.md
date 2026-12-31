@@ -83,96 +83,14 @@ The notification email is rendered from `templates/email.html` (JJCTech dark the
 | `{{VENMO_WEB_URL}}` | Web pay composer (`https://account.venmo.com/payment-link?…`) — renders “Sign in to pay” with the recipient and note pre-filled, never redirects |
 | `{{POSTER_BLOCK}}` | Poster image + link for this title, or empty when the payload carries no artwork |
 | `{{TMDB_ATTRIBUTION}}` | TMDB attribution notice — present only when a poster is shown |
-| `{{CONTACT_BLOCK}}` | Footer contact line: phone, jjctech.net and the sending account's address, built from `SMTP_USER` so it can never drift |
 | `{{YEAR}}` | Current year (`new Date().getFullYear()`) — never hardcoded |
 
-## Contact and opt-out
+## Footer
 
-The footer contact line is built from `SMTP_USER` — the account the mail actually comes
-from — so the address shown to a recipient can never drift from the sender. There is
-**no opt-out mechanism**: the tip ask is a one-off on a private server, and a
-"reply to stop asking" flag was explicitly declined.
-
-The resulting email subject is `Now Available: <title>` — the email fires on `MEDIA_AVAILABLE`, not on approval. If the template file is missing or any placeholder is misspelled, the regex escape in `server.js` (`/\{\{SUBJECT\}\}/g` etc.) silently leaves the literal `{{...}}` token in the email — verify the template ships inside the Docker image (the `Dockerfile` must `COPY . .`, not just `COPY server.js package.json`).
-
-### Venmo links — only one of the three forms works from an email
-
-| URL | Opens the app? | Result |
-|-----|----------------|--------|
-| `https://venmo.com/?txn=pay&recipients=USER&note=NOTE` | no | **HTTP 202, zero-byte body.** Empty JS shell, no pay page. Dead. Shipped 2026-07 → 2026-12-30. |
-| `https://venmo.com/USER?txn=pay&note=NOTE` | only via `venmo://` | 302 → `account.venmo.com` → on a **phone** 307 → `venmo://paycharge?…`. Custom schemes are blocked by mail clients and in-app browsers. Shipped briefly on 2026-12-30 as the "fix" — still broken. |
-| `https://venmo.com/payment/?recipients=USER&txn=pay&note=NOTE` | opens the app, **but uselessly** | `/payment/` is a claimed path (iOS universal link, Android app link) so the app *does* launch — but it ignores the pay params and lands on the generic Venmo home screen. Verified on device 2026-12-30. |
-| `https://venmo.com/u/USER` | **YES, to the profile** | Venmo's own "share my profile" link. `/u/*` is a claimed iOS universal-link path and `venmo.com` is `handle_all_urls` for `com.venmo` on Android, so the OS hands off to the app and it shows the profile with a **Pay** button. **This is the CTA.** |
-| `https://account.venmo.com/payment-link?recipients=USER&txn=pay&note=NOTE` | no | HTTP 200 on every user agent. Renders the composer: *"Sign in to pay Josh Carter @ jjcarter34 — Here's the request: <note>"*. Never redirects. Best web fallback. |
-
-The email uses **two buttons**: the gradient CTA is `{{VENMO_URL}}` →
-`https://venmo.com/u/<handle>` (opens the app at the profile), and a secondary
-outline button ("Pay on the web") is `{{VENMO_WEB_URL}}` → the `payment-link`
-composer with the recipient and note pre-filled. Those two buttons are the only
-links in the email — no copy-paste fallback block.
-
-The CTA is deliberately the **profile**, not a pre-filled pay sheet: the app
-ignores pay params on the `/payment/` route, and a profile link is Venmo's own
-documented deep-link convention.
-
-Which one opens the app is decided by Venmo's app-link manifests, not by the URL
-shape, so check them when it changes:
-
-```bash
-# iOS: which paths does the production app claim?
-curl -s https://venmo.com/.well-known/apple-app-site-association | \
-  python3 -c "import json,sys; d=json.load(sys.stdin); \
-  [print(p) for x in d['applinks']['details'] \
-   if x['appID']=='6DEPQ9SPDK.net.kortina.labs.Venmo' for p in x.get('paths',[])]"
-
-# Android: handle_all_urls means ANY path on the domain opens the app
-curl -s https://venmo.com/.well-known/assetlinks.json
-```
-
-A claimed path only means the OS hands off to the app — it does **not** mean the app
-routes that path to anything useful. `/payment/` is claimed and opens the app, but
-the app drops the pay params and shows its home screen. Only the device can confirm
-which route the app actually honours, so verify the CTA on a real phone before
-shipping it.
-
-Always verify with a **phone** user agent too — desktop behaviour hides the problem:
-
-```bash
-curl -sS -D - -o /dev/null \
-  -A 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15' \
-  'https://venmo.com/u/USER'
-# the URL must stay on venmo.com and NOT redirect to a venmo:// scheme
-```
-
-Do not hardcode `venmo://paycharge?…` in the email: `venmo://` is not a mail-safe
-scheme, Gmail and several other clients strip or refuse it.
-
-### Escaping
-
-`server.js` HTML-escapes every substituted value before it reaches the template —
-a raw `&` between query params is invalid HTML and email sanitizers (Gmail
-especially) can mangle the link, and a title containing `<` or `"` would break the
-markup. It also uses **replacer functions** rather than plain strings: `String.replace()`
-treats `$&`, `$'` and `$$` in the replacement as substitution patterns, so a title
-containing `$` would otherwise corrupt the rendered email.
-
-### Editing the template
-
-The template is a single self-contained HTML file with inline styles for email-client compatibility (Apple Mail, Gmail, Outlook Mac, iOS Mail render fully; Outlook Windows degrades gracefully — gradient → flat color, rounded corners → sharp). To iterate, edit `templates/email.html` locally, then:
-
-```bash
-# Render a preview in your browser before committing
-google-chrome --headless --screenshot=/tmp/email-preview.png \
-  --window-size=700,1200 \
-  "file://$(pwd)/templates/email.html"
-```
-
-Audit checklist before any template change:
-- [ ] All seven placeholders preserved (`{{SUBJECT}}`, `{{VENMO_URL}}`, `{{VENMO_WEB_URL}}`, `{{POSTER_BLOCK}}`, `{{TMDB_ATTRIBUTION}}`, `{{CONTACT_BLOCK}}`, `{{YEAR}}`)
-- [ ] All text colors clear WCAG AA (≥4.5:1 for body, ≥3:1 for large/bold) against the dark card
-- [ ] Hero + CTA gradient identity preserved (`#00d4ff` → `#0066ff` → `#8b5cf6`)
-- [ ] No `display: flex`, no CSS Grid — table-based layout only for Outlook compat
-- [ ] SVG logo has `role="img"` and `aria-label="JJC Tech"`
+The footer is deliberately bare: a hairline and, when a poster is shown, the TMDB
+attribution notice. No location, phone, website, mailing address, or business-card
+block — this goes to friends and family, so a corporate letterhead footer made it
+read like a solicitation. There is no opt-out mechanism either.
 
 ## Operations Runbook
 
