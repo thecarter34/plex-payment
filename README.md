@@ -86,6 +86,13 @@ The notification email is rendered from `templates/email.html` (JJCTech dark the
 | `{{CONTACT_BLOCK}}` | Footer contact line: phone, jjctech.net and the sending account's address, built from `SMTP_USER` so it can never drift |
 | `{{YEAR}}` | Current year (`new Date().getFullYear()`) — never hardcoded |
 
+## Contact and opt-out
+
+The footer contact line is built from `SMTP_USER` — the account the mail actually comes
+from — so the address shown to a recipient can never drift from the sender. There is
+**no opt-out mechanism**: the tip ask is a one-off on a private server, and a
+"reply to stop asking" flag was explicitly declined.
+
 The resulting email subject is `Now Available: <title>` — the email fires on `MEDIA_AVAILABLE`, not on approval. If the template file is missing or any placeholder is misspelled, the regex escape in `server.js` (`/\{\{SUBJECT\}\}/g` etc.) silently leaves the literal `{{...}}` token in the email — verify the template ships inside the Docker image (the `Dockerfile` must `COPY . .`, not just `COPY server.js package.json`).
 
 ### Venmo links — only one of the three forms works from an email
