@@ -47,9 +47,13 @@ app.post('/webhook', async (req, res) => {
 
     const notificationType = payload.notification_type;
 
-    // Only act on approved requests + test pings. We removed MEDIA_PENDING so
-    // we don't charge users for requests that get denied.
-    if (notificationType === 'MEDIA_APPROVED' || notificationType === 'MEDIA_AUTO_APPROVED' || notificationType === 'TEST_NOTIFICATION') {
+    // Only act on availability + test pings.
+    //
+    // We fire on MEDIA_AVAILABLE (the media is downloaded and ready to stream) rather than
+    // MEDIA_APPROVED / MEDIA_AUTO_APPROVED, so the tip ask lands when the requester can
+    // actually watch it. MEDIA_PENDING / MEDIA_DECLINED stay excluded so nobody is asked
+    // to pay for something that never arrived.
+    if (notificationType === 'MEDIA_AVAILABLE' || notificationType === 'TEST_NOTIFICATION') {
         const subject = payload.subject || 'Unknown Title';
         const message = payload.message || '';
 
@@ -90,8 +94,19 @@ app.post('/webhook', async (req, res) => {
             // `https://venmo.com/USER?txn=pay&note=...` into the live payment endpoint
             // `https://account.venmo.com/payment-link?...` (HTTP 200), and that page is what
             // hands off to the venmo:// app scheme on mobile.
+            // Which Venmo URL actually works from an email (all three tested 2026-12-30):
+            //
+            //   https://venmo.com/?txn=pay&recipients=USER
+            //       -> HTTP 202, zero-byte body. An empty JS shell, no pay page. Dead.
+            //   https://venmo.com/USER?txn=pay
+            //       -> 302 to account.venmo.com, which then 307s to venmo://paycharge?... on a
+            //          PHONE. Mail clients and in-app browsers block custom schemes, so the
+            //          tap does nothing. This was the first fix attempt and it still failed.
+            //   https://account.venmo.com/payment-link?recipients=USER&txn=pay&note=NOTE
+            //       -> 200 on every user agent. Serves the "Sign in to pay Josh Carter"
+            //          composer with the recipient and note pre-filled. This is the one.
             const venmoProfileUrl = `https://venmo.com/u/${encodeURIComponent(VENMO_HANDLE)}`;
-            const venmoPayUrl = `https://venmo.com/${encodeURIComponent(VENMO_HANDLE)}?txn=pay&note=${encodeURIComponent("Plex Request: " + subject)}`;
+            const venmoPayUrl = `https://account.venmo.com/payment-link?recipients=${encodeURIComponent(VENMO_HANDLE)}&txn=pay&note=${encodeURIComponent("Plex Request: " + subject)}`;
 
             // HTML-escape before anything goes into an href or into the body. A raw '&'
             // between query params is invalid HTML and email sanitizers (Gmail especially)
@@ -116,7 +131,7 @@ app.post('/webhook', async (req, res) => {
                 await transporter.sendMail({
                     from: EMAIL_FROM,
                     to: userEmail,
-                    subject: `Request Approved: ${subject}`,
+                    subject: `Now Available: ${subject}`,
                     html: emailContent,
                 });
                 console.log(`Email sent to ${userEmail}`);

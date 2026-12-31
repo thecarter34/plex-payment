@@ -85,36 +85,30 @@ The notification email is rendered from `templates/email.html` (JJCTech dark the
 
 The resulting email subject is `Request Approved: <title>`. If the template file is missing or any placeholder is misspelled, the regex escape in `server.js` (`/\{\{SUBJECT\}\}/g` etc.) silently leaves the literal `{{...}}` token in the email — verify the template ships inside the Docker image (the `Dockerfile` must `COPY . .`, not just `COPY server.js package.json`).
 
-### Venmo links — the username belongs in the PATH
+### Venmo links — only one of the three forms works from an email
 
-**Working (HTTP 200, redirects to `account.venmo.com/payment-link`, hands off to the app on mobile):**
+| URL | Result |
+|-----|--------|
+| `https://venmo.com/?txn=pay&recipients=USER&note=NOTE` | **HTTP 202, zero-byte body.** Empty JS shell, no pay page. Dead. Shipped 2026-07 → 2026-12-30. |
+| `https://venmo.com/USER?txn=pay&note=NOTE` | 302 → `account.venmo.com` → on a **phone** 307 → `venmo://paycharge?…`. Custom schemes are blocked by mail clients and in-app browsers, so the tap does nothing. Shipped briefly on 2026-12-30 as the "fix" — still broken. |
+| `https://account.venmo.com/payment-link?recipients=USER&txn=pay&note=NOTE` | **HTTP 200 on every user agent.** Serves the real composer: *"Sign in to pay Josh Carter @ jjcarter34 — Here's the request: <note>"*. **This is the one.** |
 
-```
-https://venmo.com/<USERNAME>?txn=pay&note=<urlencoded note>
-```
-
-**Broken — still answers, but with HTTP 202 and a zero-byte body (empty JS shell, no pay page):**
-
-```
-https://venmo.com/?txn=pay&recipients=<USERNAME>&note=<urlencoded note>
-```
-
-That bare-domain form is what shipped from 2026-07 until 2026-12-30, when the
-"Pay with Venmo" button in the email silently did nothing. The `recipients` query
-parameter on the bare domain no longer renders the pay composer. Venmo's own server
-still translates the path form (`venmo.com/<USERNAME>?txn=pay`) into the live
-`account.venmo.com/payment-link?…` endpoint, so keep the username in the path and let
-Venmo own the translation. Check it before shipping:
+Link to the third form. It renders a normal web page on desktop and phone, pre-fills
+the recipient and the note, and never tries to hand off to a custom scheme. Always
+verify with a **phone** user agent — the desktop behaviour hides the problem:
 
 ```bash
-curl -sS -o /dev/null -w '%{http_code}\n' -L \
-  "https://venmo.com/<USERNAME>?txn=pay&note=test"
-# must be 200 — 202 with a 0-byte body is the dead form
+curl -sS -D - -o /dev/null \
+  -A 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15' \
+  'https://account.venmo.com/payment-link?recipients=USER&txn=pay&note=test'
+# want: HTTP/2 200 and NO location: venmo://... header
 ```
 
+The email also carries `https://venmo.com/u/<USERNAME>` (`{{VENMO_PROFILE_URL}}`) as a
+last-resort link to the profile page, which never depends on the pay endpoint.
+
 Do not hardcode `venmo://paycharge?…` in the email: `venmo://` is not a mail-safe
-scheme, Gmail and several other clients strip or refuse it. The `https` pay link
-already hands off to the app scheme on mobile.
+scheme, Gmail and several other clients strip or refuse it.
 
 ### Escaping
 
@@ -158,7 +152,7 @@ dependency.
 |-------|----------------|-----|
 | `enabled` | `true` | Disabled agent = silent no-op, no error anywhere |
 | `options.webhookUrl` | `http://192.168.1.253:10000/webhook` | TrueNAS LAN IP → host port 10000 → container 3000 |
-| `types` | `132` | `4` = MEDIA_APPROVED, `128` = MEDIA_AUTO_APPROVED |
+| `types` | `8` | `8` = MEDIA_AVAILABLE — fires when the media is downloaded and ready to stream |
 | `options.jsonPayload` | the `{{...}}` template (keep it) | Carries `{{requestedBy_email}}` — without it `server.js` has no address to email |
 
 ### The `types` mask is not what it looks like
@@ -171,15 +165,20 @@ are effectively **swapped**, so the real test is:
 (settings.types | 32) & notificationType   → must be non-zero
 ```
 
-With `types = 132` the effective mask is `164`, which matches **only**
-`MEDIA_APPROVED (4)`, `MEDIA_AUTO_APPROVED (128)`, and `TEST_NOTIFICATION (32)` —
-exactly the three types `server.js` handles. `MEDIA_PENDING`, `MEDIA_DECLINED`,
-`MEDIA_AVAILABLE`, and `MEDIA_FAILED` are deliberately excluded so users are never
-emailed about requests that are not approved.
+With `types = 8` the effective mask is `40`, which matches **only** `MEDIA_AVAILABLE (8)`
+and `TEST_NOTIFICATION (32)` — exactly the two types `server.js` handles. The tip ask
+fires when the media is downloaded and ready to stream, not when the request is
+approved, so nobody gets asked to pay for something they cannot watch yet.
+`MEDIA_PENDING`, `MEDIA_DECLINED`, `MEDIA_APPROVED`, `MEDIA_AUTO_APPROVED` and
+`MEDIA_FAILED` are deliberately excluded.
 
 **Do not "fix" the mask by guessing the enum.** `types = 2` looks like
 `MEDIA_PENDING` but, after the swap, `(2 | 32) & 128 = 0` — it silently delivers
 **nothing at all** for every approval. That is exactly what happened (see below).
+
+To go back to firing on approval instead, set `types = 132` (MEDIA_APPROVED |
+MEDIA_AUTO_APPROVED) **and** change the `notificationType` gate in `server.js` — the
+email copy is written for one trigger or the other, not both.
 
 ### Deploy a new image to TrueNAS
 
@@ -260,10 +259,15 @@ never by hand-editing `settings.json`:
 Backup of the pre-fix settings file:
 `/mnt/solid/apps/seerr/config/settings.json.bak-webhookfix-20261231-004206`
 
-**Verified:** as sole primary and as the fallback rung — and finally end to end with a
-real request (request #136, `Jumanji: Open World (2026)`): Seerr logged
-`Sending webhook notification {type: MEDIA_AUTO_APPROVED}`, plex-payment logged
-`notification_type: MEDIA_AUTO_APPROVED` → `Email sent to littlecarter21@gmail.com`.
+**Verified:** end to end with a real request (request #136, `Jumanji: Open World
+(2026)`): Seerr logged `Sending webhook notification {type: MEDIA_AUTO_APPROVED}`,
+plex-payment logged `notification_type: MEDIA_AUTO_APPROVED` → `Email sent to
+littlecarter21@gmail.com`.
+
+**Trigger changed 2026-12-30:** the email now fires on `MEDIA_AVAILABLE` (media
+downloaded, ready to stream) instead of on approval — `types = 8`, and `server.js`
+only acts on `MEDIA_AVAILABLE` and `TEST_NOTIFICATION`. The subject line became
+`Now Available: <title>` and the template copy was rewritten to match.
 
 **Lesson:** a notification agent that is disabled or mis-pointed produces **no error
 anywhere** — Seerr logs a cheerful "Sending notification(s) for MEDIA_AUTO_APPROVED"
@@ -283,13 +287,25 @@ pay composer, so the button looks inert. Venmo now expects the username in the
 into `https://account.venmo.com/payment-link?…` (HTTP 200) and which hands off to the
 `venmo://` app scheme on mobile.
 
-**Fix:** path-form URL, plus HTML-escaping of every substituted value, plus
-replacer functions instead of string replacements (a title containing `$` would
-otherwise be mangled by `String.replace`'s `$`-pattern rules). Added
-`{{VENMO_PROFILE_URL}}` as a fallback link that does not depend on the pay endpoint
-at all.
+**Fix (two rounds).** Round one replaced the bare-domain form with
+`https://venmo.com/<user>?txn=pay` — which returned 200 on desktop and *still did
+nothing on a phone*, because Venmo redirects it to `venmo://paycharge?…` and mail
+clients block custom schemes. Round two links straight at
+`https://account.venmo.com/payment-link?recipients=<user>&txn=pay&note=…`, which
+serves the web composer on every user agent.
 
-**Verified:** rendered href is `https://venmo.com/jjcarter34?txn=pay&amp;note=…`
-(HTML-escaped), the live URL returns **200** and lands on
-`account.venmo.com/payment-link?note=…&recipients=jjcarter34&txn=pay`; titles
-containing `&`, `<`, `>`, `"` and `$` all render without breaking the markup.
+Also added HTML-escaping of every substituted value, replacer functions instead of
+string replacements (a title containing `$` would otherwise be mangled by
+`String.replace`'s `$`-pattern rules), and `{{VENMO_PROFILE_URL}}` as a fallback link
+that does not depend on the pay endpoint at all.
+
+**Verified:** rendered href is
+`https://account.venmo.com/payment-link?recipients=jjcarter34&amp;txn=pay&amp;note=…`
+(HTML-escaped); the live URL returns **200** on a phone user agent with **no**
+`venmo://` redirect, and the page renders *"Sign in to pay Josh Carter @ jjcarter34 —
+Here's the request: <note>"*. Titles containing `&`, `<`, `>`, `"` and `$` all render
+without breaking the markup.
+
+**Lesson:** when a "fix" returns 200 on desktop, test the *phone* user agent before
+calling it done — the redirect behaviour differs, and the phone is where email links
+actually get tapped.
