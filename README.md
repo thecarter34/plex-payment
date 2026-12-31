@@ -181,6 +181,35 @@ emailed about requests that are not approved.
 `MEDIA_PENDING` but, after the swap, `(2 | 32) & 128 = 0` — it silently delivers
 **nothing at all** for every approval. That is exactly what happened (see below).
 
+### Deploy a new image to TrueNAS
+
+The GitHub Action builds and pushes `thecarter34/plex-payment:latest` on every push
+to `main` (multi-arch amd64 + arm64). **Pushing the image does nothing on its own** —
+`pull_policy: always` only re-checks Docker Hub on the next container create, it does
+not restart a running container.
+
+```bash
+# 1. tag the current image first — this is the rollback
+ssh truenas "sudo docker tag thecarter34/plex-payment:latest \
+             thecarter34/plex-payment:rollback-YYYYMMDD"
+
+# 2. pull the new image and roll the custom app
+ssh truenas "sudo docker pull thecarter34/plex-payment:latest && \
+             sudo midclt call app.redeploy plex-payment"
+
+# 3. confirm the new code is actually running
+ssh truenas "sudo docker exec ix-plex-payment-plex-payment-1 sh -c \
+             'grep -n \"venmo.com/\" /app/server.js'"
+
+# 4. roll back
+ssh truenas "sudo docker tag thecarter34/plex-payment:rollback-YYYYMMDD \
+             thecarter34/plex-payment:latest && \
+             sudo midclt call app.redeploy plex-payment"
+```
+
+Rollback is the **image tag**, not a git revert — the container only ever runs what
+is in the image.
+
 ### Verify it end to end
 
 ```bash
