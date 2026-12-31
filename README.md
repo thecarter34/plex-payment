@@ -102,5 +102,103 @@ Audit checklist before any template change:
 - [ ] No `display: flex`, no CSS Grid — table-based layout only for Outlook compat
 - [ ] SVG logo has `role="img"` and `aria-label="JJC Tech"`
 
+## Operations Runbook
+
+This app has **no logic of its own to break** — it works or fails entirely on the
+Seerr (Overseerr fork) `webhook` notification agent. Everything below is that one
+dependency.
+
+### Required Seerr webhook agent settings
+
+`Settings → Notifications → Webhook` in Seerr, persisted at
+`/mnt/solid/apps/seerr/config/settings.json` → `notifications.agents.webhook`:
+
+| Field | Required value | Why |
+|-------|----------------|-----|
+| `enabled` | `true` | Disabled agent = silent no-op, no error anywhere |
+| `options.webhookUrl` | `http://192.168.1.253:10000/webhook` | TrueNAS LAN IP → host port 10000 → container 3000 |
+| `types` | `132` | `4` = MEDIA_APPROVED, `128` = MEDIA_AUTO_APPROVED |
+| `options.jsonPayload` | the `{{...}}` template (keep it) | Carries `{{requestedBy_email}}` — without it `server.js` has no address to email |
+
+### The `types` mask is not what it looks like
+
+Seerr's `WebhookAgent.send()` calls `hasNotificationType(type, settings.types)`,
+but that helper's signature is `hasNotificationType(types, value)`. The arguments
+are effectively **swapped**, so the real test is:
+
+```
+(settings.types | 32) & notificationType   → must be non-zero
+```
+
+With `types = 132` the effective mask is `164`, which matches **only**
+`MEDIA_APPROVED (4)`, `MEDIA_AUTO_APPROVED (128)`, and `TEST_NOTIFICATION (32)` —
+exactly the three types `server.js` handles. `MEDIA_PENDING`, `MEDIA_DECLINED`,
+`MEDIA_AVAILABLE`, and `MEDIA_FAILED` are deliberately excluded so users are never
+emailed about requests that are not approved.
+
+**Do not "fix" the mask by guessing the enum.** `types = 2` looks like
+`MEDIA_PENDING` but, after the swap, `(2 | 32) & 128 = 0` — it silently delivers
+**nothing at all** for every approval. That is exactly what happened (see below).
+
+### Verify it end to end
+
+```bash
+# 1. Seerr can reach the app
+ssh truenas "sudo docker exec ix-seerr-seerr-1 sh -c \
+  'wget -q -O- --timeout=5 http://192.168.1.253:10000/'"
+#    → "Plex Payment Service Running"
+
+# 2. The agent is enabled and pointing at the app (Seerr REST API, Bearer = base64 apiKey from settings.json)
+curl -s -H "X-API-Key: <apiKey from settings.json>" \
+  http://127.0.0.1:30042/api/v1/settings/notifications/webhook
+#    → enabled: true, types: 132, webhookUrl: http://192.168.1.253:10000/webhook
+
+# 3. Fire a test notification through the real agent (no email side effect)
+curl -X POST -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  --data-binary @<same body> \
+  http://127.0.0.1:30042/api/v1/settings/notifications/webhook/test
+#    → HTTP 204, and plex-payment logs "Received webhook: … TEST_NOTIFICATION"
+
+# 4. The app sent real mail (last 10 lines)
+ssh truenas "sudo docker logs --tail 10 ix-plex-payment-plex-payment-1"
+#    → "Email sent to <requester>"
+```
+
+### Incident — 2026-12-30: silent no-op for 26 days
+
+**Symptom:** no approval emails since **2026-12-04**; the app container was healthy
+and Seerr kept firing `MEDIA_AUTO_APPROVED` the whole time.
+
+**Root cause (two parts, both in the Seerr agent config — the app was innocent):**
+1. `types` had been changed to `2`. After the swapped-argument bug described above
+   that mask matches no approval type, so the agent delivered nothing.
+2. On 2026-12-30 18:35 the agent was also **disabled**, and its `webhookUrl` was
+   **overwritten with the Discord agent's URL** (verified: byte-identical to
+   `notifications.agents.discord.options.webhookUrl`). The Discord agent itself was
+   untouched and still working.
+
+**Fix applied:** through Seerr's own REST API (`POST /api/v1/settings/notifications/webhook`),
+never by hand-editing `settings.json`:
+
+```json
+{ "enabled": true, "embedPoster": true, "types": 132,
+  "options": { "jsonPayload": "<the {{...}} template, unmodified>",
+               "webhookUrl": "http://192.168.1.253:10000/webhook",
+               "authHeader": "", "customHeaders": [], "supportVariables": false } }
+```
+
+Backup of the pre-fix settings file:
+`/mnt/solid/apps/seerr/config/settings.json.bak-webhookfix-20261231-004206`
+
+**Verified:** as sole primary and as the fallback rung — and finally end to end with a
+real request (request #136, `Jumanji: Open World (2026)`): Seerr logged
+`Sending webhook notification {type: MEDIA_AUTO_APPROVED}`, plex-payment logged
+`notification_type: MEDIA_AUTO_APPROVED` → `Email sent to littlecarter21@gmail.com`.
+
+**Lesson:** a notification agent that is disabled or mis-pointed produces **no error
+anywhere** — Seerr logs a cheerful "Sending notification(s) for MEDIA_AUTO_APPROVED"
+whether or not an agent actually delivered it. Always verify delivery by reading the
+**receiver's** log, not the sender's.
+
 
 
