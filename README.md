@@ -80,6 +80,7 @@ The notification email is rendered from `templates/email.html` (JJCTech dark the
 |-------------|---------------|
 | `{{SUBJECT}}` | The approved media title (e.g. `Runner (2026)`) |
 | `{{VENMO_URL}}` | The Venmo pay link with the request title pre-filled in the note |
+| `{{VENMO_WEB_URL}}` | Web pay composer (`https://account.venmo.com/payment-link?…`) — renders “Sign in to pay” with the recipient and note pre-filled, never redirects |
 | `{{VENMO_PROFILE_URL}}` | Plain Venmo profile link (`https://venmo.com/u/<handle>`) — fallback that never depends on the pay endpoint |
 | `{{YEAR}}` | Current year (`new Date().getFullYear()`) — never hardcoded |
 
@@ -87,25 +88,39 @@ The resulting email subject is `Request Approved: <title>`. If the template file
 
 ### Venmo links — only one of the three forms works from an email
 
-| URL | Result |
-|-----|--------|
-| `https://venmo.com/?txn=pay&recipients=USER&note=NOTE` | **HTTP 202, zero-byte body.** Empty JS shell, no pay page. Dead. Shipped 2026-07 → 2026-12-30. |
-| `https://venmo.com/USER?txn=pay&note=NOTE` | 302 → `account.venmo.com` → on a **phone** 307 → `venmo://paycharge?…`. Custom schemes are blocked by mail clients and in-app browsers, so the tap does nothing. Shipped briefly on 2026-12-30 as the "fix" — still broken. |
-| `https://account.venmo.com/payment-link?recipients=USER&txn=pay&note=NOTE` | **HTTP 200 on every user agent.** Serves the real composer: *"Sign in to pay Josh Carter @ jjcarter34 — Here's the request: <note>"*. **This is the one.** |
+| URL | Opens the app? | Result |
+|-----|----------------|--------|
+| `https://venmo.com/?txn=pay&recipients=USER&note=NOTE` | no | **HTTP 202, zero-byte body.** Empty JS shell, no pay page. Dead. Shipped 2026-07 → 2026-12-30. |
+| `https://venmo.com/USER?txn=pay&note=NOTE` | only via `venmo://` | 302 → `account.venmo.com` → on a **phone** 307 → `venmo://paycharge?…`. Custom schemes are blocked by mail clients and in-app browsers. Shipped briefly on 2026-12-30 as the "fix" — still broken. |
+| `https://venmo.com/payment/?recipients=USER&txn=pay&note=NOTE` | **YES** | **Opens the Venmo app.** `/payment/` is a claimed path in Venmo's `apple-app-site-association` (iOS universal link) and `venmo.com` is `handle_all_urls` for `com.venmo` (Android app link). On desktop it falls through to the web pay route. **The trailing slash is required** — the claimed path is `/payment/`, so `/payment` does not match. |
+| `https://account.venmo.com/payment-link?recipients=USER&txn=pay&note=NOTE` | no | HTTP 200 on every user agent. Renders the composer: *"Sign in to pay Josh Carter @ jjcarter34 — Here's the request: <note>"*. Never redirects. Best web fallback. |
 
-Link to the third form. It renders a normal web page on desktop and phone, pre-fills
-the recipient and the note, and never tries to hand off to a custom scheme. Always
-verify with a **phone** user agent — the desktop behaviour hides the problem:
+The email uses **two buttons**: the gradient CTA points at the app link above, and a
+secondary outline button ("Pay on the web") points at the `payment-link` composer.
+Both URLs are also printed as copyable text, plus the profile link.
+
+Which one opens the app is decided by Venmo's app-link manifests, not by the URL
+shape, so check them when it changes:
+
+```bash
+# iOS: which paths does the production app claim?
+curl -s https://venmo.com/.well-known/apple-app-site-association | \
+  python3 -c "import json,sys; d=json.load(sys.stdin); \
+  [print(p) for x in d['applinks']['details'] \
+   if x['appID']=='6DEPQ9SPDK.net.kortina.labs.Venmo' for p in x.get('paths',[])]"
+
+# Android: handle_all_urls means ANY path on the domain opens the app
+curl -s https://venmo.com/.well-known/assetlinks.json
+```
+
+Always verify with a **phone** user agent — desktop behaviour hides the problem:
 
 ```bash
 curl -sS -D - -o /dev/null \
   -A 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15' \
-  'https://account.venmo.com/payment-link?recipients=USER&txn=pay&note=test'
-# want: HTTP/2 200 and NO location: venmo://... header
+  'https://venmo.com/payment/?recipients=USER&txn=pay&note=test'
+# the URL must stay on venmo.com and NOT redirect to a venmo:// scheme
 ```
-
-The email also carries `https://venmo.com/u/<USERNAME>` (`{{VENMO_PROFILE_URL}}`) as a
-last-resort link to the profile page, which never depends on the pay endpoint.
 
 Do not hardcode `venmo://paycharge?…` in the email: `venmo://` is not a mail-safe
 scheme, Gmail and several other clients strip or refuse it.
@@ -131,7 +146,7 @@ google-chrome --headless --screenshot=/tmp/email-preview.png \
 ```
 
 Audit checklist before any template change:
-- [ ] All four placeholders preserved (`{{SUBJECT}}`, `{{VENMO_URL}}`, `{{VENMO_PROFILE_URL}}`, `{{YEAR}}`)
+- [ ] All five placeholders preserved (`{{SUBJECT}}`, `{{VENMO_URL}}`, `{{VENMO_WEB_URL}}`, `{{VENMO_PROFILE_URL}}`, `{{YEAR}}`)
 - [ ] All text colors clear WCAG AA (≥4.5:1 for body, ≥3:1 for large/bold) against the dark card
 - [ ] Hero + CTA gradient identity preserved (`#00d4ff` → `#0066ff` → `#8b5cf6`)
 - [ ] No `display: flex`, no CSS Grid — table-based layout only for Outlook compat

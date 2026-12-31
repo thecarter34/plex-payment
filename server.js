@@ -106,7 +106,22 @@ app.post('/webhook', async (req, res) => {
             //       -> 200 on every user agent. Serves the "Sign in to pay Josh Carter"
             //          composer with the recipient and note pre-filled. This is the one.
             const venmoProfileUrl = `https://venmo.com/u/${encodeURIComponent(VENMO_HANDLE)}`;
-            const venmoPayUrl = `https://account.venmo.com/payment-link?recipients=${encodeURIComponent(VENMO_HANDLE)}&txn=pay&note=${encodeURIComponent("Plex Request: " + subject)}`;
+            const venmoNote = encodeURIComponent("Plex Request: " + subject);
+            const venmoRecipient = encodeURIComponent(VENMO_HANDLE);
+
+            // Primary: opens the Venmo APP.
+            //   venmo.com/payment/  is a claimed path in Venmo's apple-app-site-association
+            //   (iOS universal link) AND venmo.com is handle_all_urls for com.venmo
+            //   (Android app link), so tapping this opens the app on both. The trailing
+            //   slash matters - the claimed path is "/payment/", so "/payment" does NOT match.
+            //   On desktop it falls through to the web pay route
+            //   (account.venmo.com/payment?recipients=...&txn=pay&note=...).
+            const venmoPayUrl = `https://venmo.com/payment/?recipients=${venmoRecipient}&txn=pay&note=${venmoNote}`;
+
+            // Secondary: the web pay composer. Serves "Sign in to pay <name>" with the
+            // recipient and note pre-filled and never redirects, so it works in any
+            // browser and on any device that will not hand off to the app.
+            const venmoWebUrl = `https://account.venmo.com/payment-link?recipients=${venmoRecipient}&txn=pay&note=${venmoNote}`;
 
             // HTML-escape before anything goes into an href or into the body. A raw '&'
             // between query params is invalid HTML and email sanitizers (Gmail especially)
@@ -124,6 +139,7 @@ app.post('/webhook', async (req, res) => {
             const emailContent = EMAIL_TEMPLATE
                 .replace(/\{\{SUBJECT\}\}/g, () => escapeHtml(subject))
                 .replace(/\{\{VENMO_URL\}\}/g, () => escapeHtml(venmoPayUrl))
+                .replace(/\{\{VENMO_WEB_URL\}\}/g, () => escapeHtml(venmoWebUrl))
                 .replace(/\{\{VENMO_PROFILE_URL\}\}/g, () => escapeHtml(venmoProfileUrl))
                 .replace(/\{\{YEAR\}\}/g, () => new Date().getFullYear().toString());
 
